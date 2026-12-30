@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bon Secteur</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1b2f4f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-192.png">
+<link rel="stylesheet" href="polices/polices.css">
+<style>
+:root{color-scheme:light dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:light-dark(#fff,#0e131f);color:light-dark(#111a2e,#edf1fa);font:17px/1.45 "Source Sans 3",system-ui,sans-serif}
+form{width:100%;max-width:380px;display:grid;gap:14px}
+h1{margin:0;font:600 36px/1.1 "Source Serif 4",Georgia,serif}p{margin:0}label{font-weight:600}
+input{width:100%;min-height:52px;padding:0 14px;font:600 18px/1 "Source Sans 3",sans-serif;letter-spacing:.04em;text-transform:uppercase;color:inherit;background:transparent;border:1.5px solid light-dark(#8b95a8,#5b6885);border-radius:4px}
+button{min-height:50px;border:0;border-radius:4px;background:light-dark(#1b2f4f,#2c5cb8);color:#fff;font:600 17px/1 "Source Sans 3",sans-serif;cursor:pointer}button:disabled{opacity:.6}
+:focus-visible{outline:3px solid #ffc74a;outline-offset:2px}#mot{min-height:1.45em;color:light-dark(#b8352a,#ff9482)}
+</style>
+</head>
+<body>
+<form id="f" hidden><h1>Bon Secteur</h1><p>Cette application est privée.</p><label for="code">Code d'accès</label><input id="code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-describedby="mot"><button id="ok">Ouvrir</button><p id="mot" role="alert"></p></form>
+<noscript>Cette application a besoin de JavaScript.</noscript>
+<script>
+{
+const $ = (i) => document.getElementById(i);
+addEventListener("beforeinstallprompt", (x) => { x.preventDefault(); self.poseAvant = x; });
+// la clé reste dans ce navigateur, sous une forme qu'on ne peut pas relire
+const base = () => new Promise((ok, non) => { const r = indexedDB.open("bon-secteur", 1); r.onupgradeneeded = () => r.result.createObjectStore("cle"); r.onsuccess = () => ok(r.result); r.onerror = () => non(r.error); });
+const lireCle = async () => { const b = await base(); return new Promise((ok, non) => { const r = b.transaction("cle").objectStore("cle").get(1); r.onsuccess = () => { b.close(); ok(r.result); }; r.onerror = () => non(r.error); }); };
+const garderCle = async (c) => { const b = await base(); return new Promise((ok, non) => { const t = b.transaction("cle", "readwrite"); t.objectStore("cle").put(c, 1); t.oncomplete = () => { b.close(); ok(); }; t.onerror = () => non(t.error); }); };
+const deduire = async (code) => crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", iterations: 600000, salt: new TextEncoder().encode("bon-secteur, coffre 1") }, await crypto.subtle.importKey("raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveKey"]), { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+let coffre;
+const prendre = () => coffre ??= fetch("coffre.bin").then((r) => { if (!r.ok) throw Error("reseau"); return r.arrayBuffer(); }).catch((x) => { coffre = null; throw Error("reseau"); });
+const ouvrir = async (cle) => {
+  const o = new Uint8Array(await prendre()), clair = await crypto.subtle.decrypt({ name: "AES-GCM", iv: o.subarray(0, 12) }, cle, o.subarray(12));
+  return new Response(new Blob([clair]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+};
+const montrer = (page) => { document.open(); document.write(page); document.close(); };
+const demander = (t = "") => { $("f").hidden = false; $("mot").textContent = t; $("code").focus(); };
+const PANNE = "Impossible de charger l'application. Vérifiez votre connexion et recommencez.";
+$("f").addEventListener("submit", async (x) => {
+  x.preventDefault(); const code = $("code").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!code) return demander("Tapez le code.");
+  $("ok").disabled = true; $("mot").textContent = "";
+  try { const cle = await deduire(code), page = await ouvrir(cle); await garderCle(cle).catch(() => {}); navigator.storage?.persist?.().catch(() => {}); montrer(page); }
+  catch (z) { $("ok").disabled = false; demander(z.message === "reseau" ? PANNE : "Ce code n'est pas le bon."); }
+});
+(async () => {
+  let cle; try { cle = await lireCle(); } catch {}
+  if (!cle) return demander();
+  try { montrer(await ouvrir(cle)); } catch (z) { demander(z.message === "reseau" ? PANNE : "Le code a changé. Tapez le nouveau."); }
+})();
+}
+</script>
+</body>
+</html>
