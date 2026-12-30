@@ -1,3 +1,3 @@
 # Bon Secteur
 
-Application personnelle, verrouillée par un code. Polices Source Sans 3 et Source Serif 4, licence SIL Open Font.
+Application personnelle, verrouillée par un code. Police Google Sans, licence SIL Open Font.
