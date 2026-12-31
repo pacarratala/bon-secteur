@@ -1,5 +1,5 @@
 // Sans internet : tous les fichiers sont copiés à l'installation. La version change toute seule avec le contenu.
-const CACHE = "bon-secteur-17fd4d7d1a";
+const CACHE = "bon-secteur-36713d00f8";
 const FICHIERS = [
  "./",
  "coffre.bin",
